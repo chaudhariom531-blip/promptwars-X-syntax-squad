@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Agent Trio – AI Event Planner</title>
+<meta name="description" content="Three AI agents plan, challenge and fix your event: schedule, budget split and checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3F5FA;--card:#fff;--ink:#151B3A;--mute:#59617F;--line:#DCE1F0;--brand:#2D3FD3;--on:#fff;
+--m:#6D3FD6;--w:#0B7F70;--d:#C8321B;--ok:#0B7F4F;--warn:#9A5B00;--soft:#EEF0FB;
+--head:'Bricolage Grotesque',system-ui,sans-serif;--body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0E1226;--card:#171C38;--ink:#EDF0FF;--mute:#A4ACCB;--line:#2B3258;--brand:#8E9BFF;--on:#0E1226;
+--m:#B79BFF;--w:#4FD1BC;--d:#FF8A75;--ok:#5FD39A;--warn:#F2B35A;--soft:#1F2547}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--head);line-height:1.15;margin:0}
+.top{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
+.top h1{font-size:clamp(2rem,5vw,3.2rem);font-weight:800;letter-spacing:-.02em}
+.top h1 span:nth-child(1){color:var(--m)}.top h1 span:nth-child(2){color:var(--w)}.top h1 span:nth-child(3){color:var(--d)}
+.top p{color:var(--mute);margin:8px 0 0;max-width:60ch}
+.grid{max-width:1180px;margin:0 auto;padding:16px 20px 48px;display:grid;gap:20px;grid-template-columns:minmax(0,380px) minmax(0,1fr);align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card+.card{margin-top:20px}
+.card h2{font-size:1.25rem;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:.92rem;margin-bottom:4px}
+.f{margin-bottom:14px}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input[aria-invalid=true],select[aria-invalid=true]{border-color:var(--d)}
+.err{color:var(--d);font-size:.85rem;min-height:1.1em;margin-top:3px}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+button{font:inherit;cursor:pointer;border-radius:8px}
+.btn{background:var(--brand);color:var(--on);border:0;padding:11px 16px;font-weight:700}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.55;cursor:wait}
+#start{width:100%}
+.hint{color:var(--mute);font-size:.85rem;margin:8px 0 0}
+/* agent activity */
+.bar{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin:0 0 12px}
+.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .4s}
+#status{font-size:.88rem;color:var(--mute);margin:0 0 10px}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-height:520px;overflow:auto}
+.msg{border-left:4px solid var(--c);padding:6px 0 6px 12px}
+.msg b{color:var(--c);font-size:.88rem}
+.msg p{margin:2px 0 0;font-size:.92rem}
+.msg.M{--c:var(--m)}.msg.W{--c:var(--w)}.msg.D{--c:var(--d)}
+@media(prefers-reduced-motion:no-preference){.msg{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateX(-6px)}}}
+.iss{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
+.iss li{font-size:.86rem;background:var(--soft);border-radius:8px;padding:6px 9px}
+.sev{display:inline-block;font-weight:700;font-size:.78rem;padding:1px 7px;border-radius:9px;margin-right:6px;color:var(--on)}
+.sev.High{background:var(--d)}.sev.Medium{background:var(--warn)}.sev.Low{background:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:.8rem;background:var(--soft);border-radius:9px;padding:2px 8px}
+/* result */
+.empty{text-align:center;color:var(--mute);padding:48px 20px}
+.empty h2{color:var(--ink);margin-bottom:6px}
+.sum{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sum h2{font-size:1.6rem;margin:0}.sum p{margin:4px 0 0;color:var(--mute)}
+.badge{font-weight:700;padding:6px 12px;border-radius:99px;border:2px solid var(--ok);color:var(--ok)}
+.badge.no{border-color:var(--warn);color:var(--warn)}
+details{margin:0 0 14px;background:var(--soft);border-radius:10px;padding:9px 12px;font-size:.9rem}
+summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px}
+[role=tablist]{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:16px}
+[role=tab]{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 14px;color:var(--mute);font-weight:700}
+[role=tab][aria-selected=true]{color:var(--brand);border-color:var(--brand)}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:3px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 14px}
+.tl li::before{content:"";position:absolute;left:-26px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--brand)}
+.tl li.break::before{background:var(--w)}
+.tl .t{font-weight:700;font-size:.88rem;color:var(--mute)}
+.tl .n{font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right}
+tfoot td{font-weight:700}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+.bud{display:grid;gap:18px;grid-template-columns:200px 1fr;align-items:center}
+@media(max-width:620px){.bud{grid-template-columns:1fr}.bud svg{max-width:220px;margin:auto}}
+.tw{overflow-x:auto}
+.prog{margin-bottom:12px;font-weight:600}
+.cl h3{font-size:1rem;margin:14px 0 6px}
+.cl label{display:flex;gap:10px;align-items:flex-start;font-weight:400;padding:4px 0}
+.cl input{width:18px;height:18px;margin-top:3px;flex:none}
+.cl .due{color:var(--mute);font-size:.84rem;margin-left:auto;white-space:nowrap}
+.cl input:checked+span{text-decoration:line-through;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+@media print{body{background:#fff;color:#000}.left,.acts,[role=tablist],details{display:none!important}.grid{display:block;padding:0}
+.card{border:0;padding:0}[role=tabpanel][hidden]{display:block!important;margin-bottom:20px}}
+</style>
+</head>
+<body>
+<header class="top">
+ <h1><span>The</span> <span>Agent</span> <span>Trio</span></h1>
+ <p>Tell us about your event. Three agents plan it, challenge it and fix it, then hand you a checked schedule, budget and checklist.</p>
+</header>
+<main class="grid">
+ <div class="left">
+  <section class="card">
+   <h2>Event details</h2>
+   <form id="form" novalidate>
+    <div class="f"><label for="type">Event type</label>
+     <select id="type" aria-describedby="e-type"><option value="">Choose a type</option><option>College Fest</option><option>Workshop</option><option>Birthday Party</option><option>Farewell</option><option>Seminar</option><option>Other</option></select>
+     <div class="err" id="e-type"></div></div>
+    <div class="f"><label for="date">Event date</label><input type="date" id="date" aria-describedby="e-date"><div class="err" id="e-date"></div></div>
+    <div class="f"><label for="budget">Total budget (₹)</label><input type="number" id="budget" min="1000" step="1" inputmode="numeric" placeholder="e.g. 50000" aria-describedby="e-budget"><div class="err" id="e-budget"></div></div>
+    <div class="f"><label for="guests">Number of guests</label><input type="number" id="guests" min="1" step="1" inputmode="numeric" placeholder="e.g. 120" aria-describedby="e-guests"><div class="err" id="e-guests"></div></div>
+    <button class="btn" id="start" type="submit">Plan my event</button>
+    <p class="hint">Minimum budget ₹1,000. Today's date is allowed; past dates are not.</p>
+   </form>
+  </section>
+  <section class="card" id="activity" hidden>
+   <h2>Agent activity</h2>
+   <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+   <p id="status" aria-live="polite"></p>
+   <ol id="log" aria-live="polite" aria-label="Agent conversation"></ol>
+  </section>
+ </div>
+ <section class="card" id="result" aria-live="polite">
+  <div class="empty"><h2>Your plan appears here</h2><p>Fill in the form and press “Plan my event”.</p></div>
+ </section>
+</main>
+
+<script>
+"use strict";
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = ms => new Promise(r => setTimeout(r, REDUCE ? 10 : ms));
+const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const fmt = m => { let h = Math.floor(m / 60) % 24, ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0') + ' ' + ap; };
+const chain = (sl, t) => sl.forEach(s => { s.start = t; s.end = t + s.dur; t = s.end; });
+const LATE_AFTER = 22 * 60;           // events must finish by 10:00 PM
+const MIN_FOOD = 80;                  // ₹ per guest, minimum for food & drinks
+const CATS = ['Venue & permissions','Food & drinks','Decor & stage','Sound, light & tech','Entertainment & prizes','Printing & promotion','Logistics & staff','Contingency'];
+const COLORS = ['#4C6EF5','#F59F00','#12B886','#E64980','#7950F2','#15AABF','#82C91E','#868E96'];
+
+/* ============ event knowledge: start time, budget weights, programme ============ */
+const TYPES = {
+ 'College Fest': {s:600, w:[.12,.25,.12,.15,.16,.05,.05,.10], t:[['Inauguration & welcome',30],['Cultural performances',90],['Lunch break',60,'break'],['Competitions & games',90],['Guest talk & prizes',45],['Closing act & vote of thanks',30]],
+  x:[['Programme','Confirm performers and judges',10]]},
+ 'Workshop': {s:600, w:[.20,.28,.04,.15,.12,.07,.04,.10], t:[['Welcome & goals',15],['Session 1',90],['Tea break',20,'break'],['Hands-on practice',90],['Lunch',60,'break'],['Session 2',75],['Q&A and feedback',30]],
+  x:[['Programme','Confirm trainer and print materials',7]]},
+ 'Birthday Party': {s:1020, w:[.15,.35,.15,.08,.12,.02,.03,.10], t:[['Welcome & games',45],['Music & dance',40],['Cake cutting',20],['Dinner',60,'break'],['Photos & return gifts',30]],
+  x:[['Food','Order the cake',5],['Programme','Plan games and return gifts',7]]},
+ 'Farewell': {s:960, w:[.12,.32,.12,.14,.14,.03,.03,.10], t:[['Welcome speech',20],['Memories video',25],['Performances',45],['Snacks',30,'break'],['Fun awards',30],['Dinner & music',75]],
+  x:[['Programme','Collect photos for the memories video',10],['Programme','Prepare the awards list',7]]},
+ 'Seminar': {s:600, w:[.22,.20,.05,.18,.08,.10,.07,.10], t:[['Keynote',45],['Talk 1',40],['Tea break',20,'break'],['Panel discussion',50],['Lunch',45,'break'],['Talk 2',40],['Q&A',25],['Networking',30]],
+  x:[['Programme','Confirm speakers and panel',21],['Guests','Prepare ID badges and certificates',5]]},
+ 'Other': {s:600, w:[.15,.28,.10,.12,.12,.06,.07,.10], t:[['Opening',20],['Main activity',90],['Refreshments',30,'break'],['Second activity',60],['Closing',15]], x:[]}
+};
+
+/* ============ AGENT 1: Mastermind ============ */
+function mastermind(inp) {
+  const steps = [
+    ['Venue, permissions & safety','High'], ['Food & refreshments','High'], ['Decor, sound & tech','Medium'],
+    ['Programme schedule','High'], ['Budget split','High'], ['Checklist with deadlines','Medium']];
+  if (inp.guests > 200) steps.splice(1, 0, ['Crowd management & entry','High']);
+  if (inp.guests <= 10) steps[0][0] = 'Cosy venue & permissions';
+  return steps.map(([name, priority]) => ({name, priority, to: 'Workhorse'}));
+}
+
+/* ============ AGENT 2: Workhorse ============ */
+const Workhorse = {
+  // First draft: quick and deliberately imperfect, so the Devil's Advocate has real work to do.
+  draft(inp) {
+    const T = TYPES[inp.type];
+    const reg = inp.guests > 300 ? 45 : inp.guests > 100 ? 30 : inp.guests <= 10 ? 10 : 20;
+    const sl = [['Arrival & registration', reg], ...T.t].filter(x => x[2] !== 'break')   // flaw: no breaks
+      .map(([title, dur, kind]) => ({title, dur, kind: kind || ''}));
+    sl.push({title: 'Open floor & photos', dur: 60, kind: 'opt'});                      // flaw: may run late
+    chain(sl, T.s);
+    if (sl.length > 3) sl[2].start -= 15;                                               // flaw: overlap
+    const budget = CATS.map((cat, i) => ({cat, amt: Math.round(inp.budget * T.w[i] * (i === 1 ? .6 : 1.1))})); // flaw: wrong total, thin food
+    const items = [
+      ['Venue','Book and confirm the venue',21],['Venue','Visit the venue and mark the layout',14],
+      ['Food',`Finalise caterer and menu for ${inp.guests} guests`,14],['Food','Confirm dietary needs and final headcount',5],
+      ['Decor & tech','Order decor, banners and signage',10],['Decor & tech','Book sound system, mic and projector',10],['Decor & tech','Test power, sound and lighting',1],
+      ['Guests','Send invitations or open registration',21],['Guests','Send a reminder to guests',3],
+      ['Programme','Finalise the run-of-show and share it with the team',7],['Programme','Brief volunteers and performers',2],
+      ['Budget','Collect quotes and track spend against budget',14], ...T.x];
+    if (inp.guests > 200) items.push(['Guests','Set up entry gates and crowd-control volunteers',5]);
+    return {schedule: sl, budget, items: items.map(([g, t, lead]) => ({g, t, lead})), rush: false, lean: false, changes: []};
+  },
+  // Applies the fixes the Devil's Advocate asked for. Returns a list of what changed.
+  fix(p, inp, issues) {
+    const codes = new Set(issues.map(i => i.code)), T = TYPES[inp.type], out = [];
+    if (codes.has('OVERLAP')) { chain(p.schedule, T.s); out.push('Re-timed the agenda so no slots overlap.'); }
+    if (codes.has('LATE')) {
+      p.schedule = p.schedule.filter(s => s.kind !== 'opt'); chain(p.schedule, T.s);
+      for (let n = 0; p.schedule.at(-1).end > LATE_AFTER && n < 8; n++) {
+        p.schedule.forEach((s, i) => { if (i && s.kind !== 'break') s.dur = Math.max(10, Math.round(s.dur * .85 / 5) * 5); });
+        chain(p.schedule, T.s);
+      }
+      out.push(`Cut the optional extension and tightened slots; now ends at ${fmt(p.schedule.at(-1).end)}.`);
+    }
+    if (codes.has('NOBREAK')) {
+      let acc = 0, at = p.schedule.length - 1;
+      for (let i = 0; i < p.schedule.length; i++) { acc += p.schedule[i].dur; if (acc >= 150) { at = Math.min(i + 1, p.schedule.length - 1); break; } }
+      p.schedule.splice(at, 0, {title: 'Refreshment break', dur: 20, kind: 'break'}); chain(p.schedule, T.s);
+      out.push('Added a 20-minute refreshment break.');
+    }
+    if (codes.has('SUM') || codes.has('FOOD')) {
+      rebalance(p, inp);
+      out.push(`Rebalanced the budget to exactly ${inr(inp.budget)}; food is now ${inr(p.budget[1].amt / inp.guests)} per guest.`);
+    }
+    const ess = {perm:['Safety','Get written permission from the venue and authorities',14], aid:['Safety','Arrange a first-aid kit and a named medical contact',2],
+      backup:['Safety','Prepare a backup plan for power cut, rain or venue issues',3], clean:['Wrap-up','Arrange a clean-up crew and waste bins',0],
+      seat:['Venue',`Arrange seating for ${inp.guests} guests`,5]};
+    for (const k in ess) if (codes.has('MISS_' + k)) { p.items.push({g: ess[k][0], t: ess[k][1], lead: ess[k][2], k}); out.push('Added: ' + ess[k][1] + '.'); }
+    if (codes.has('PREP')) {
+      const d = inp.days;
+      p.items.forEach(i => { i.lead = Math.min(d, Math.round(i.lead * d / 21)); });
+      p.rush = true; out.push(`Compressed all deadlines into the ${d} day(s) available.`);
+    }
+    return out;
+  }
+};
+
+// Splits the budget so that food gets its minimum per guest and the total is exactly the budget.
+function rebalance(p, inp) {
+  const w = TYPES[inp.type].w, B = inp.budget;
+  const food = Math.min(Math.max(Math.round(B * w[1]), MIN_FOOD * inp.guests), Math.round(B * .6));
+  p.lean = food < MIN_FOOD * inp.guests;
+  const rest = w.map((x, i) => i === 1 ? 0 : x), rs = rest.reduce((a, b) => a + b, 0), pool = B - food;
+  const raw = rest.map(x => x / rs * pool), fl = raw.map(Math.floor);
+  let left = pool - fl.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0 && i !== 1) { fl[i]++; left--; } });
+  fl[1] = food;
+  p.budget = CATS.map((cat, i) => ({cat, amt: fl[i]}));
+}
+
+/* ============ AGENT 3: Devil's Advocate ============ */
+const Devil = {
+  audit(p, inp) {
+    const I = [], sl = p.schedule, add = (code, sev, msg, fix) => I.push({code, sev, msg, fix});
+    const total = p.budget.reduce((a, b) => a + b.amt, 0), food = p.budget[1].amt / inp.guests;
+    if (total !== inp.budget) add('SUM', 'High', `Budget adds up to ${inr(total)} but you entered ${inr(inp.budget)} (${total > inp.budget ? 'over' : 'under'} by ${inr(Math.abs(total - inp.budget))}).`, 'Rebalance categories so the total matches exactly.');
+    if (food < MIN_FOOD) {
+      if (p.lean) add('FOOD', 'Low', `Food is only ${inr(food)} per guest. Budget is very tight, so keep to light snacks.`, null);
+      else add('FOOD', 'Medium', `Food & drinks is ${inr(food)} per guest, below the ${inr(MIN_FOOD)} minimum.`, 'Raise food spending and take the difference from other categories.');
+    }
+    if (sl.some((s, i) => i && s.start < sl[i - 1].end)) add('OVERLAP', 'High', 'Two agenda slots overlap in time.', 'Re-time the agenda so each slot starts when the previous one ends.');
+    if (sl.at(-1).end - sl[0].start > 180 && !sl.some(s => s.kind === 'break')) add('NOBREAK', 'Medium', 'The programme runs over 3 hours with no break.', 'Insert a refreshment break near the middle.');
+    if (sl.at(-1).end > LATE_AFTER) add('LATE', 'Medium', `The event ends at ${fmt(sl.at(-1).end)}, later than 10:00 PM.`, 'Drop optional slots or shorten sessions to finish by 10 PM.');
+    const has = k => p.items.some(i => i.k === k);
+    [['perm','High','No permission from the venue or authorities in the checklist.'],['aid','Medium','No first-aid arrangement.'],['backup','Medium','No backup plan for power, weather or venue problems.'],
+     ['seat','Medium',`No plan for seating ${inp.guests} guests.`],['clean','Low','No clean-up plan after the event.']]
+      .forEach(([k, sev, msg]) => { if (!has(k)) add('MISS_' + k, sev, msg, 'Add this task with a sensible deadline.'); });
+    const late = p.items.filter(i => i.lead > inp.days).length;
+    if (late) add('PREP', inp.days <= 2 ? 'High' : 'Medium', `${late} tasks are due before today, with only ${inp.days} day(s) to prepare.`, 'Compress deadlines to fit the days left.');
+    else if (p.rush) add('PREP', 'Low', `Very short preparation window (${inp.days} day(s)). Start today and delegate.`, null);
+    if (inp.budget / inp.guests < 100) add('TIGHT', 'Low', `Only ${inr(inp.budget / inp.guests)} per guest overall. Expect a very simple event.`, null);
+    return I;
+  }
+};
+
+/* ============ UI: form ============ */
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const pad = n => String(n).padStart(2, '0');
+$('#date').min = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+
+function validate() {
+  const v = {type: $('#type').value, date: $('#date').value, budget: $('#budget').value, guests: $('#guests').value}, e = {};
+  if (!v.type) e.type = 'Choose an event type.';
+  if (!v.date) e.date = 'Pick the event date.';
+  else { const [y, m, d] = v.date.split('-').map(Number); if (new Date(y, m - 1, d) < today) e.date = 'The date is in the past. Pick today or later.'; }
+  if (!v.budget || !Number.isInteger(+v.budget) || +v.budget < 1000) e.budget = 'Enter a whole number of at least ₹1,000.';
+  if (!v.guests || !Number.isInteger(+v.guests) || +v.guests < 1 || +v.guests > 100000) e.guests = 'Enter a whole number from 1 to 100,000.';
+  for (const k of ['type', 'date', 'budget', 'guests']) { $('#e-' + k).textContent = e[k] || ''; $('#' + k).setAttribute('aria-invalid', !!e[k]); }
+  const first = Object.keys(e)[0]; if (first) $('#' + first).focus();
+  if (first) return null;
+  const [y, m, d] = v.date.split('-').map(Number), date = new Date(y, m - 1, d);
+  return {type: v.type, date, budget: +v.budget, guests: +v.guests, days: Math.round((date - today) / 864e5)};
+}
+
+/* ============ UI: agent activity ============ */
+const NAMES = {M: 'Mastermind', W: 'Workhorse', D: "Devil's Advocate"};
+function say(who, text, list, chips) {
+  const li = document.createElement('li'); li.className = 'msg ' + who;
+  li.innerHTML = `<b>${NAMES[who]}</b><p></p>`; li.querySelector('p').textContent = text;
+  if (list) { const ul = document.createElement('ul'); ul.className = 'iss';
+    list.forEach(i => { const x = document.createElement('li'); x.innerHTML = `<span class="sev ${i.sev}">${i.sev}</span>`; x.append(i.msg + (i.fix ? ' Fix: ' + i.fix : '')); ul.append(x); }); li.append(ul); }
+  if (chips) { const c = document.createElement('div'); c.className = 'chips'; chips.forEach(t => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = t; c.append(s); }); li.append(c); }
+  $('#log').append(li); li.scrollIntoView({block: 'nearest'});
+}
+const progress = (pct, text) => { $('#fill').style.width = pct + '%'; $('#status').textContent = text; };
+
+async function run(inp) {
+  $('#start').disabled = true; $('#activity').hidden = false; $('#log').innerHTML = '';
+  $('#result').innerHTML = '<div class="empty"><h2>The agents are working…</h2><p>Watch the activity panel to see the plan being challenged and fixed.</p></div>';
+  progress(5, 'Mastermind is breaking the task into steps…'); await sleep(500);
+  const steps = mastermind(inp);
+  say('M', `I split this ${inp.type.toLowerCase()} for ${inp.guests} guests into ${steps.length} steps and assigned all of them to the Workhorse.`, null, steps.map(s => `${s.name} (${s.priority})`));
+  progress(18, 'Workhorse is drafting the plan…'); await sleep(900);
+  const plan = Workhorse.draft(inp);
+  say('W', `First draft ready: ${plan.schedule.length} agenda slots, ${plan.budget.length} budget categories, ${plan.items.length} checklist tasks. Over to you, Devil's Advocate.`);
+  const allChanges = []; let round = 1, issues, firstIssues = null;
+  for (;; round++) {
+    progress(Math.min(90, 28 + round * 17), `Round ${round}: Devil's Advocate is auditing…`); await sleep(1000);
+    issues = Devil.audit(plan, inp); if (round === 1) firstIssues = issues.length;
+    const block = issues.filter(i => i.sev !== 'Low' && i.fix);
+    if (!issues.length) say('D', `Round ${round}: I tried hard and found nothing wrong.`);
+    else say('D', `Round ${round}: I found ${issues.length} issue(s).`, issues);
+    if (!block.length || round > 3) break;
+    await sleep(900); progress(Math.min(90, 34 + round * 17), `Round ${round}: Workhorse is fixing the flagged items…`);
+    const done = Workhorse.fix(plan, inp, issues.filter(i => i.fix)); allChanges.push(...done);
+    say('W', `Round ${round} fixes applied (${done.length}).`, null, done);
+  }
+  const blocking = issues.filter(i => i.sev !== 'Low' && i.fix).length, verified = !blocking;
+  plan.changes = allChanges; plan.notes = issues.filter(i => i.sev === 'Low');
+  progress(100, verified ? 'Plan verified.' : 'Plan needs a manual review.'); await sleep(300);
+  say('D', verified ? 'No High or Medium issues remain. I approve this plan.' : 'Some serious issues are still open after 3 rounds. Review the plan manually.');
+  render(inp, plan, verified, firstIssues, round); $('#start').disabled = false;
+  if (matchMedia('(max-width:860px)').matches) $('#result').scrollIntoView({behavior: REDUCE ? 'auto' : 'smooth'});
+}
+
+/* ============ UI: final plan ============ */
+function render(inp, p, verified, firstIssues, rounds) {
+  const dateStr = inp.date.toLocaleDateString('en-IN', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  const total = p.budget.reduce((a, b) => a + b.amt, 0);
+  const dueText = lead => { if (!lead) return 'Event day'; const d = new Date(inp.date); d.setDate(d.getDate() - lead); return d.toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short'}); };
+  const items = [...p.items].sort((a, b) => b.lead - a.lead), groups = [...new Set(items.map(i => i.g))];
+  let cum = 0;
+  const arcs = p.budget.map((b, i) => { const pct = b.amt / total * 100, s = `<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${COLORS[i]}" stroke-width="7" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${25 - cum}"/>`; cum += pct; return s; }).join('');
+  $('#result').innerHTML = `
+   <div class="sum"><div><h2>${inp.type}</h2><p>${dateStr} · ${inp.guests.toLocaleString('en-IN')} guests · ${inr(inp.budget)} (${inr(inp.budget / inp.guests)} per guest)</p></div>
+    <span class="badge ${verified ? '' : 'no'}">${verified ? 'Verified by Devil’s Advocate ✓' : 'Needs manual review'}</span></div>
+   <details open><summary>Self-correction: ${firstIssues} issue(s) found in round 1, ${p.changes.length} fix(es) applied over ${rounds - 1} round(s)</summary>
+    <ul>${p.changes.map(c => `<li>${c}</li>`).join('') || '<li>No fixes were needed.</li>'}${p.notes.map(n => `<li><b>Note:</b> ${n.msg}</li>`).join('')}</ul></details>
+   <div role="tablist" aria-label="Plan sections">
+    <button role="tab" id="t0" aria-controls="p0" aria-selected="true">Schedule</button>
+    <button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">Budget</button>
+    <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">Checklist</button></div>
+   <div role="tabpanel" id="p0" aria-labelledby="t0"><ol class="tl">${p.schedule.map(s => `<li class="${s.kind === 'break' ? 'break' : ''}"><div class="t">${fmt(s.start)} – ${fmt(s.end)} (${s.dur} min)</div><div class="n">${s.title}</div></li>`).join('')}</ol></div>
+   <div role="tabpanel" id="p1" aria-labelledby="t1" hidden><div class="bud">
+     <svg viewBox="0 0 42 42" role="img" aria-label="Budget split chart">${arcs}<text x="21" y="22.5" text-anchor="middle" font-size="4.6" font-weight="700" fill="currentColor">${inr(total)}</text></svg>
+     <div class="tw"><table><thead><tr><th>Category</th><th class="r">Amount</th><th class="r">Share</th><th class="r">Per guest</th></tr></thead><tbody>
+      ${p.budget.map((b, i) => `<tr><td><span class="dot" style="background:${COLORS[i]}"></span>${b.cat}</td><td class="r">${inr(b.amt)}</td><td class="r">${(b.amt / total * 100).toFixed(1)}%</td><td class="r">${inr(b.amt / inp.guests)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>Total</td><td class="r">${inr(total)}</td><td class="r">100%</td><td class="r">${inr(total / inp.guests)}</td></tr></tfoot></table></div></div></div>
+   <div role="tabpanel" id="p2" aria-labelledby="t2" hidden class="cl"><div class="prog" id="prog"></div>
+    ${groups.map(g => `<h3>${g}</h3>${items.filter(i => i.g === g).map(i => `<label><input type="checkbox"><span>${i.t}</span><span class="due">${dueText(i.lead)}</span></label>`).join('')}`).join('')}</div>
+   <div class="acts"><button class="btn" id="copy">Copy plan</button><button class="btn alt" id="print">Print / Save as PDF</button><button class="btn alt" id="again">Plan another event</button></div>`;
+  // tabs with arrow-key support
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const pick = i => tabs.forEach((t, j) => { t.setAttribute('aria-selected', i === j); t.tabIndex = i === j ? 0 : -1; $('#p' + j).hidden = i !== j; });
+  tabs.forEach((t, i) => { t.onclick = () => pick(i); t.onkeydown = e => { const n = e.key === 'ArrowRight' ? (i + 1) % 3 : e.key === 'ArrowLeft' ? (i + 2) % 3 : null; if (n !== null) { pick(n); tabs[n].focus(); } }; });
+  const boxes = [...document.querySelectorAll('.cl input')], upd = () => { const d = boxes.filter(b => b.checked).length; $('#prog').textContent = `${d} of ${boxes.length} tasks done (${Math.round(d / boxes.length * 100)}%)`; $('#prog').style.cssText = `background:linear-gradient(90deg,var(--soft) ${d / boxes.length * 100}%,transparent 0);padding:6px 10px;border-radius:8px`; };
+  boxes.forEach(b => b.onchange = upd); upd();
+  $('#print').onclick = () => window.print();
+  $('#again').onclick = () => { $('#form').reset(); $('#activity').hidden = true; $('#result').innerHTML = '<div class="empty"><h2>Your plan appears here</h2><p>Fill in the form and press “Plan my event”.</p></div>'; $('#type').focus(); };
+  $('#copy').onclick = async () => {
+    const txt = [`${inp.type} – ${dateStr}`, `${inp.guests} guests, budget ${inr(inp.budget)}`, '', 'SCHEDULE', ...p.schedule.map(s => `${fmt(s.start)}-${fmt(s.end)}  ${s.title}`), '', 'BUDGET', ...p.budget.map(b => `${b.cat}: ${inr(b.amt)}`), `Total: ${inr(total)}`, '', 'CHECKLIST', ...items.map(i => `[ ] ${i.t} (${dueText(i.lead)})`)].join('\n');
+    try { await navigator.clipboard.writeText(txt); } catch { const a = document.createElement('textarea'); a.value = txt; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+    $('#copy').textContent = 'Copied ✓'; setTimeout(() => $('#copy').textContent = 'Copy plan', 1800);
+  };
+}
+
+$('#form').addEventListener('submit', e => { e.preventDefault(); const inp = validate(); if (inp) run(inp); });
+</script>
+</body>
+</html>
